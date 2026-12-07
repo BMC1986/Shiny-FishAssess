@@ -1612,13 +1612,13 @@ server <- function(input, output, session) {
       if (length(new_output_comp) > 0) { append_to_log(new_output_comp) }
       
       new_error_comp <- rv$comparison_process$read_error_lines()
-      if (length(new_error_comp) > 0) { append_to_log(paste("COMPARISON ERROR:", new_error_comp)) }
+      if (length(new_error_comp) > 0) { append_to_log(paste("COMPARISON:", new_error_comp)) }
       
       if (!rv$comparison_process$is_alive()) { 
         final_out <- rv$comparison_process$read_output_lines()
         final_err <- rv$comparison_process$read_error_lines()
         if(length(final_out)>0) append_to_log(final_out)
-        if(length(final_err)>0) append_to_log(paste("FINAL COMP ERROR:", final_err))
+        if(length(final_err)>0) append_to_log(paste("FINAL COMP:", final_err))
         
         rv$comparison_process <- NULL 
       }
