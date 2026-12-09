@@ -283,144 +283,6 @@ generate_custom_RAR_plots <- function(replist, output_dir) {
   }
   
   # # 4. Conditional Age-at-Length with Growth Overlay Function
-  # plot_caal_growth_overlay <- function(replist, out_dir) {
-  #   if (!"package:ggplot2" %in% search()) suppressPackageStartupMessages(library(ggplot2))
-  #   if (!"package:dplyr" %in% search()) suppressPackageStartupMessages(library(dplyr))
-  #   
-  #   condbase <- replist$condbase
-  #   growth <- replist$endgrowth
-  #   
-  #   if (is.null(condbase) || nrow(condbase) == 0 || is.null(growth) || nrow(growth) == 0) {
-  #     return(NULL)
-  #   }
-  #   
-  #   # Dynamically find column names
-  #   age_col_cond <- if ("Bin" %in% names(condbase)) "Bin" else if ("Age" %in% names(condbase)) "Age" else "Bin"
-  #   len_col_cond <- if ("Lbin_lo" %in% names(condbase)) "Lbin_lo" else if ("Lbin_mid" %in% names(condbase)) "Lbin_mid" else "Lbin_lo"
-  #   
-  #   age_col_gro <- if ("Age_Beg" %in% names(growth)) "Age_Beg" else if ("Age" %in% names(growth)) "Age" else "Age_Beg"
-  #   len_col_gro <- if ("Len_Beg" %in% names(growth)) "Len_Beg" else if ("Len_Mid" %in% names(growth)) "Len_Mid" else "Len_Beg"
-  #   
-  #   # 1. Kill the Ghost Grid
-  #   caal_obs <- condbase[!is.na(condbase$Obs) & condbase$Obs > 0.002, ]
-  #   
-  #   # Strictly drop unsampled ghost bins
-  #   n_col <- if("Nsamp_adj" %in% names(caal_obs)) "Nsamp_adj" else if("N" %in% names(caal_obs)) "N" else NULL
-  #   if(!is.null(n_col)) {
-  #     caal_obs <- caal_obs[!is.na(caal_obs[[n_col]]) & caal_obs[[n_col]] > 0, ]
-  #   }
-  #   if (nrow(caal_obs) == 0) return(NULL)
-  #   
-  #   # 2. Assign Base Sex
-  #   sex_col_cond <- if ("Gender" %in% names(caal_obs)) "Gender" else if ("Sex" %in% names(caal_obs)) "Sex" else "Sex"
-  #   caal_obs$BaseGender <- as.character(caal_obs[[sex_col_cond]])
-  #   
-  #   caal_obs$PlotGender <- "Unsexed"
-  #   caal_obs$PlotGender[caal_obs$BaseGender %in% c("1", "F", "Female", "female")] <- "Female"
-  #   caal_obs$PlotGender[caal_obs$BaseGender %in% c("2", "M", "Male", "male")] <- "Male"
-  #   
-  #   # Override with Pick_gender if it explicitly marks Joint (3) or Unsexed (0)
-  #   if ("Pick_gender" %in% names(caal_obs)) {
-  #     pg <- as.character(caal_obs$Pick_gender)
-  #     caal_obs$PlotGender[pg %in% c("0", "3")] <- "Unsexed"
-  #   }
-  #   
-  #   # 3. Detect Mathematically Split Joint-Sex Records
-  #   caal_obs <- caal_obs %>%
-  #     dplyr::group_by(Yr, Fleet, dplyr::across(dplyr::all_of(c(age_col_cond, len_col_cond)))) %>%
-  #     dplyr::mutate(
-  #       has_F = any(PlotGender == "Female"),
-  #       has_M = any(PlotGender == "Male"),
-  #       is_split = dplyr::n() >= 2 & has_F & has_M
-  #     ) %>%
-  #     dplyr::ungroup()
-  #   
-  #   # Re-tag mathematically split records back to Unsexed
-  #   caal_obs$PlotGender[caal_obs$is_split] <- "Unsexed"
-  #   caal_obs$PlotGender <- factor(caal_obs$PlotGender, levels = c("Female", "Male", "Unsexed"))
-  #   
-  #   # 4. Recombine and Sum Proportions for Clean Plotting
-  #   # caal_obs <- caal_obs %>%
-  #   #   dplyr::group_by(Yr, Fleet, PlotGender, dplyr::across(dplyr::all_of(c(age_col_cond, len_col_cond)))) %>%
-  #   #   dplyr::summarise(Obs = sum(Obs, na.rm = TRUE), .groups = "drop")
-  #   caal_obs <- caal_obs %>%
-  #     dplyr::group_by(Yr, Fleet, PlotGender, .data[[age_col_cond]], .data[[len_col_cond]]) %>%
-  #     dplyr::summarise(Obs = sum(Obs, na.rm = TRUE), .groups = "drop")
-  #   
-  #   # 5. Format Growth Curve Sexes and Patterns
-  #   growth_curve <- growth[growth$Seas == 1, ]
-  #   sex_col_gro <- if ("Sex" %in% names(growth_curve)) "Sex" else if ("Gender" %in% names(growth_curve)) "Gender" else "Sex"
-  #   gro_sex <- as.character(growth_curve[[sex_col_gro]])
-  #   
-  #   growth_curve$PlotGender <- "Unsexed"
-  #   growth_curve$PlotGender[gro_sex %in% c("1", "F", "Female", "female")] <- "Female"
-  #   growth_curve$PlotGender[gro_sex %in% c("2", "M", "Male", "male")] <- "Male"
-  #   growth_curve$PlotGender <- factor(growth_curve$PlotGender, levels = c("Female", "Male", "Unsexed"))
-  #   
-  #   # Extract pattern to handle multi-pattern models properly
-  #   pattern_col_gro <- if ("Pattern" %in% names(growth_curve)) "Pattern" else if ("Morph" %in% names(growth_curve)) "Morph" else NULL
-  #   if (!is.null(pattern_col_gro)) {
-  #     growth_curve$GrowthPattern <- as.factor(growth_curve[[pattern_col_gro]])
-  #   } else {
-  #     growth_curve$GrowthPattern <- as.factor("1")
-  #   }
-  #   
-  #   # 6. Explicitly define and lock the colours
-  #   sex_colors <- c("Female" = "#F8766D", "Male" = "#00BFC4", "Unsexed" = "#999999")
-  #   
-  #   fleets <- unique(caal_obs$Fleet)
-  #   
-  #   for (f in fleets) {
-  #     fleet_data <- caal_obs[caal_obs$Fleet == f, ]
-  #     if (nrow(fleet_data) == 0) next
-  #     
-  #     years <- unique(fleet_data$Yr)
-  #     n_years <- length(years)
-  #     if (n_years == 0) next
-  #     
-  #     ncols <- min(n_years, 3)
-  #     nrows <- ceiling(n_years / ncols)
-  #     plot_width <- max(6, 1.5 + (ncols * 3.0))
-  #     plot_height <- max(4, 1.5 + (nrows * 2.8))
-  #     
-  #     
-  #     plt <- ggplot() +
-  #       # Removed size = Obs from aes() and set a fixed size = 2
-  #       geom_point(data = fleet_data, aes(x = .data[[age_col_cond]], y = .data[[len_col_cond]], colour = PlotGender), size = 2, alpha = 0.8, stroke = 0) +
-  #       geom_line(data = growth_curve, aes(x = .data[[age_col_gro]], y = .data[[len_col_gro]], colour = PlotGender, group = interaction(PlotGender, GrowthPattern)),
-  #                 linetype = "solid", linewidth = 1.2) +
-  #       facet_wrap(~ Yr, ncol = ncols) +
-  #       scale_colour_manual(values = sex_colors, drop = FALSE) +
-  #       # Removed scale_size_area() completely
-  #       guides(
-  #         colour = guide_legend(override.aes = list(size = 5, alpha = 1)),
-  #         # Removed the size guide
-  #         linetype = guide_legend(title = "Growth Pattern")
-  #       ) +
-  #       labs(
-  #         title = paste0("Fleet ", f, " Conditional Age-at-Length"),
-  #         x = "Age (years)",
-  #         y = "Length (mm)",
-  #         # Removed the size label
-  #         colour = "Sex"
-  #       ) +
-  #       theme_bw(base_family = "Arial") +
-  #       theme(
-  #         legend.position = "bottom",
-  #         plot.title = element_text(face = "bold", hjust = 0.5),
-  #         strip.text = element_text(face = "bold"),
-  #         panel.grid.minor = element_blank()
-  #       )
-  #     
-  #     filename <- file.path(out_dir, paste0("caal_growth_overlay_flt", f, "_combined.png"))
-  #     ggsave(filename, plot = plt, width = plot_width, height = plot_height, dpi = 300, bg = "white")
-  #   }
-  # }
-  
-  # R/ss3_custom_plots.R (Updated inside generate_custom_RAR_plots)
-  
-  # R/ss3_custom_plots.R (Refactored for strict sex preservation and forecast year mapping)
-  
   plot_caal_growth_overlay <- function(replist, out_dir) {
     # Clean namespace checking
     if (!requireNamespace("ggplot2", quietly = TRUE) || !requireNamespace("dplyr", quietly = TRUE) || !requireNamespace("tidyr", quietly = TRUE)) {
@@ -561,19 +423,192 @@ generate_custom_RAR_plots <- function(replist, output_dir) {
     }
   }
   
+  # 5. Raw Data Composition Bar Charts (from .dat file)
+  plot_raw_comp_barcharts <- function(replist, output_dir, out_dir) {
+    if (!requireNamespace("ggplot2", quietly = TRUE) ||
+        !requireNamespace("dplyr", quietly = TRUE) ||
+        !requireNamespace("tidyr", quietly = TRUE)) {
+      warning("Missing required packages for raw composition bar charts.")
+      return(NULL)
+    }
+    
+    # Locate the .dat file inside output_dir
+    dat_name <- if (!is.null(replist$Data_File) && nzchar(replist$Data_File)) basename(replist$Data_File) else "datafile.dat"
+    dat_file_path <- file.path(output_dir, dat_name)
+    if (!file.exists(dat_file_path)) {
+      dat_file_path <- file.path(output_dir, "datafile.dat")
+    }
+    if (!file.exists(dat_file_path)) {
+      warning(paste("Raw bar charts skipped: .dat file not found in", output_dir))
+      return(NULL)
+    }
+    
+    dat_obj <- r4ss::SS_readdat(file = dat_file_path, verbose = FALSE)
+    
+    standardise_names <- function(df) {
+      if (is.null(df) || nrow(df) == 0) return(df)
+      lower_names <- tolower(names(df))
+      if ("year" %in% lower_names) names(df)[lower_names == "year"] <- "Yr"
+      if ("fltsvy" %in% lower_names) names(df)[lower_names == "fltsvy"] <- "Fleet"
+      if ("fleet" %in% lower_names) names(df)[lower_names == "fleet"] <- "Fleet"
+      if ("gender" %in% lower_names) names(df)[lower_names == "gender"] <- "Gender"
+      if ("sex" %in% lower_names) names(df)[lower_names == "sex"] <- "Gender"
+      if ("nsamp" %in% lower_names) names(df)[lower_names == "nsamp"] <- "Nsamp"
+      if ("part" %in% lower_names) names(df)[lower_names == "part"] <- "Part"
+      return(df)
+    }
+    
+    run_bar_type <- function(comp_type) {
+      if (comp_type == "length") {
+        comp_data <- standardise_names(dat_obj$lencomp)
+        if (is.null(comp_data) || nrow(comp_data) == 0) return(NULL)
+        bin_cols <- grep("^[fm][0-9]+", names(comp_data), value = TRUE)
+        raw_long <- comp_data %>%
+          dplyr::filter(Yr > 0) %>%
+          dplyr::select(Yr, Fleet, Gender, Part, Nsamp, dplyr::all_of(bin_cols)) %>%
+          tidyr::pivot_longer(cols = dplyr::all_of(bin_cols), names_to = "Bin_Raw", values_to = "Proportion") %>%
+          dplyr::mutate(
+            Sex_Label = dplyr::case_when(
+              Gender == 3 & grepl("^f", Bin_Raw) ~ "Female",
+              Gender == 3 & grepl("^m", Bin_Raw) ~ "Male",
+              TRUE ~ "Combined"
+            ),
+            Bin = as.numeric(gsub("^[fm]", "", Bin_Raw)),
+            Fish_Count = Proportion
+          )
+        x_label <- "Length (cm)"
+        file_prefix <- "Length_Comp_Raw_Bar_Chart_Fleet_"
+        csv_name <- "Length_Raw_Means_Summary.csv"
+      } else {
+        comp_data <- standardise_names(dat_obj$agecomp)
+        if (is.null(comp_data) || nrow(comp_data) == 0) return(NULL)
+        if ("lbin_lo" %in% tolower(names(comp_data))) {
+          names(comp_data)[tolower(names(comp_data)) == "lbin_lo"] <- "Lbin_lo"
+        }
+        bin_cols <- grep("^[fm][0-9]+", names(comp_data), value = TRUE)
+        raw_long <- comp_data %>%
+          dplyr::filter(Yr > 0, Lbin_lo < 0) %>%
+          dplyr::select(Yr, Fleet, Gender, Part, Nsamp, dplyr::all_of(bin_cols)) %>%
+          tidyr::pivot_longer(cols = dplyr::all_of(bin_cols), names_to = "Bin_Raw", values_to = "Proportion") %>%
+          dplyr::mutate(
+            Sex_Label = dplyr::case_when(
+              Gender == 3 & grepl("^f", Bin_Raw) ~ "Female",
+              Gender == 3 & grepl("^m", Bin_Raw) ~ "Male",
+              TRUE ~ "Combined"
+            ),
+            Bin = as.numeric(gsub("^[fm]", "", Bin_Raw)),
+            Fish_Count = Proportion
+          )
+        x_label <- "Age (years)"
+        file_prefix <- "Age_Comp_Raw_Bar_Chart_Fleet_"
+        csv_name <- "Age_Raw_Means_Summary.csv"
+      }
+      
+      if (nrow(raw_long) == 0) return(NULL)
+      
+      max_bin <- max(raw_long$Bin[raw_long$Fish_Count > 0], na.rm = TRUE)
+      if (!is.finite(max_bin)) return(NULL)
+      x_step <- if (comp_type == "length") 10 else 2
+      x_upper <- ceiling(max_bin / x_step) * x_step
+      x_breaks <- seq(0, x_upper, by = x_step)
+      x_limits <- c(0, x_upper)
+      
+      fleets <- unique(raw_long$Fleet)
+      mean_list <- list()
+      
+      for (f in fleets) {
+        fleet_summary <- raw_long %>%
+          dplyr::filter(Fleet == f) %>%
+          dplyr::mutate(Sex_Label = factor(Sex_Label, levels = c("Combined", "Female", "Male"))) %>%
+          dplyr::group_by(Yr, Bin, Sex_Label) %>%
+          dplyr::summarise(True_Count = sum(Fish_Count, na.rm = TRUE), .groups = "drop") %>%
+          dplyr::filter(True_Count > 0)
+        
+        if (nrow(fleet_summary) == 0) next
+        
+        fleet_totals <- fleet_summary %>%
+          dplyr::group_by(Yr) %>%
+          dplyr::summarise(
+            Total_Fish = sum(True_Count),
+            Mean_Value = sum(Bin * True_Count) / sum(True_Count),
+            .groups = "drop"
+          ) %>%
+          dplyr::mutate(Fleet = f, Comp_Type = comp_type)
+        
+        mean_list[[as.character(f)]] <- fleet_totals
+        
+        anno_data <- fleet_totals %>%
+          dplyr::mutate(
+            year_label = as.character(Yr),
+            n_label = paste0("n = ", format(round(Total_Fish), big.mark = ","))
+          )
+        
+        p <- ggplot2::ggplot(fleet_summary, ggplot2::aes(x = Bin, y = True_Count, fill = Sex_Label)) +
+          ggplot2::geom_col(position = "stack", colour = "black", width = 1, linewidth = 0.4) +
+          ggplot2::facet_wrap(~ Yr, ncol = 2, scales = "free_y") +
+          ggplot2::geom_text(data = anno_data, ggplot2::aes(x = Inf, y = Inf, label = year_label),
+                             hjust = 1.3, vjust = 1.6, size = 4.2, inherit.aes = FALSE) +
+          ggplot2::geom_text(data = anno_data, ggplot2::aes(x = Inf, y = Inf, label = n_label),
+                             hjust = 1.3, vjust = 3.4, size = 3.8, fontface = "italic", inherit.aes = FALSE) +
+          ggplot2::labs(x = x_label, y = "Fish Count (Raw Sum)") +
+          ggplot2::scale_x_continuous(breaks = x_breaks, expand = c(0, 0)) +
+          ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.25))) +
+          ggplot2::coord_cartesian(xlim = x_limits) +
+          ggplot2::scale_fill_manual(
+            values = c("Combined" = "grey70", "Female" = "#E41A1C", "Male" = "#377EB8"),
+            drop = TRUE
+          ) +
+          ggplot2::theme_minimal() +
+          ggplot2::theme(
+            text = ggplot2::element_text(colour = "black", family = "sans"),
+            axis.title.x = ggplot2::element_text(size = 12, margin = ggplot2::margin(t = 10)),
+            axis.title.y = ggplot2::element_text(size = 12, margin = ggplot2::margin(r = 10)),
+            axis.text = ggplot2::element_text(size = 10, colour = "black"),
+            legend.position = "bottom",
+            legend.title = ggplot2::element_blank(),
+            strip.background = ggplot2::element_blank(),
+            strip.text = ggplot2::element_blank(),
+            panel.grid.major = ggplot2::element_blank(),
+            panel.grid.minor = ggplot2::element_blank(),
+            aspect.ratio = 3 / 4,
+            panel.border = ggplot2::element_rect(colour = "black", fill = NA, linewidth = 0.6),
+            axis.line = ggplot2::element_blank(),
+            axis.ticks = ggplot2::element_line(colour = "black", linewidth = 0.5),
+            axis.ticks.length = grid::unit(0.12, "cm"),
+            panel.spacing.x = grid::unit(2, "lines"),
+            panel.spacing.y = grid::unit(1.5, "lines"),
+            plot.margin = ggplot2::margin(15, 15, 15, 15)
+          )
+        
+        if (length(unique(fleet_summary$Sex_Label)) == 1 && unique(fleet_summary$Sex_Label) == "Combined") {
+          p <- p + ggplot2::theme(legend.position = "none")
+        }
+        
+        n_years <- length(unique(fleet_summary$Yr))
+        n_rows <- ceiling(n_years / 2)
+        plot_height <- max(4.5, 2.0 + (n_rows * 2.8))
+        
+        file_path <- file.path(out_dir, paste0(file_prefix, f, ".png"))
+        ggplot2::ggsave(file_path, plot = p, width = 7.5, height = plot_height, dpi = 300, bg = "white", limitsize = FALSE)
+      }
+      
+      if (length(mean_list) > 0) {
+        write.csv(dplyr::bind_rows(mean_list), file.path(out_dir, csv_name), row.names = FALSE)
+      }
+    }
+    
+    run_bar_type("length")
+    run_bar_type("age")
+  }
+  
   # Refactored execution commands using standard warning streams instead of print
   tryCatch(plot_standardised_comps(replist, "len", custom_dir), error=function(e) warning(paste("Len Comp Error:", e$message)))
   tryCatch(plot_standardised_comps(replist, "age", custom_dir), error=function(e) warning(paste("Age Comp Error:", e$message)))
   tryCatch(plot_standardised_comps(replist, "gstage", custom_dir), error=function(e) warning(paste("Ghost Age Error:", e$message)))
   tryCatch(plot_standardised_resids(replist, "cond", custom_dir), error=function(e) warning(paste("Resid Error:", e$message)))
   tryCatch(plot_caal_growth_overlay(replist, custom_dir), error=function(e) warning(paste("CAAL Overlay Error:", e$message)))
+  tryCatch(plot_raw_comp_barcharts(replist, output_dir, custom_dir), error = function(e) warning(paste("Raw Bar Chart Error:", e$message)))
   
-  # # Execute plotting commands, printing errors to console to aid debugging
-  # tryCatch(plot_standardised_comps(replist, "len", custom_dir), error=function(e) print(paste("Len Comp Error:", e$message)))
-  # tryCatch(plot_standardised_comps(replist, "age", custom_dir), error=function(e) print(paste("Age Comp Error:", e$message)))
-  # tryCatch(plot_standardised_comps(replist, "gstage", custom_dir), error=function(e) print(paste("Ghost Age Error:", e$message)))
-  # tryCatch(plot_standardised_resids(replist, "cond", custom_dir), error=function(e) print(paste("Resid Error:", e$message)))
-  # tryCatch(plot_caal_growth_overlay(replist, custom_dir), error=function(e) print(paste("CAAL Overlay Error:", e$message)))
 }
 
 generate_single_REP_plots <- function(replist, output_dir, model_name) {
